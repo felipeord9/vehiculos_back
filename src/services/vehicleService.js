@@ -43,7 +43,27 @@ const findVencimientos = async () => {
           tecno: {
             [Op.between]: [fechaInicio, fechaFin]
           }
-        }
+        },
+        {
+          saneamientoCarnico: {
+            [Op.between]: [fechaInicio, fechaFin]
+          }
+        },
+        {
+          saneamientoPesquero: {
+            [Op.between]: [fechaInicio, fechaFin]
+          }
+        },
+        {
+          fumigacion: {
+            [Op.between]: [fechaInicio, fechaFin]
+          }
+        },
+        {
+          poliza: {
+            [Op.between]: [fechaInicio, fechaFin]
+          }
+        },
       ]
     },
     include: [
@@ -79,16 +99,28 @@ const findVencimientos = async () => {
 
     const diasSoat = calcularDias(data.soat);
     const diasTecno = calcularDias(data.tecno);
+    const diasSanCar = calcularDias(data.saneamientoCarnico);
+    const diasSanPes = calcularDias(data.saneamientoPesquero);
+    const diasFumiga = calcularDias(data.fumigacion);
+    const diasPoliza = calcularDias(data.poliza);
 
     return {
       ...data,
       vencimientos: {
         soat: diasSoat !== null && diasSoat >= 0 && diasSoat <= 7,
-        tecno: diasTecno !== null && diasTecno >= 0 && diasTecno <= 7
+        tecno: diasTecno !== null && diasTecno >= 0 && diasTecno <= 7,
+        sanCar: diasSanCar !== null && diasSanCar >= 0 && diasSanCar <= 7,
+        sanPes: diasSanPes !== null && diasSanPes >= 0 && diasSanPes <= 7,
+        fumigacion: diasFumiga !== null && diasFumiga >= 0 && diasFumiga <= 7,
+        poliza: diasPoliza !== null && diasPoliza >= 0 && diasPoliza <= 7,
       },
       diasVencimiento: {
         soat: diasSoat,
-        tecno: diasTecno
+        tecno: diasTecno,
+        sanCar: diasSanCar,
+        sanPes: diasSanPes,
+        fumigacion: diasFumiga,
+        poliza: diasPoliza,
       }
     };
   });

@@ -12,6 +12,8 @@ const FilesDriverRoutes = require('./filesDriverRoutes')
 const FilesVehicleRoutes = require('./filesVehicleRoutes')
 const IturanRoutes = require('./ituranRoutes')
 const NotificationRoutes = require('./notificationRoutes')
+const OmnRoutes = require('./omRoutes')
+const FallasOmRoutes = require('./fallasOmRoutes')
 
 function routerApi(app) {
     const router = express.Router()
@@ -31,6 +33,8 @@ function routerApi(app) {
     router.use('/files/vehicle', FilesVehicleRoutes)
     router.use('/ituran', IturanRoutes)
     router.use('/notification', NotificationRoutes)
+    router.use('/om', OmnRoutes)
+    router.use('/fallasom', FallasOmRoutes)
 
 }
 

@@ -1,4 +1,7 @@
 const PreOperationalService = require("../services/preOperationService");
+const OmService = require("../services/omService");
+const FallasOmService = require("../services/fallasOmService");
+const { models } = require("../libs/sequelize");
 
 const findAllRecords = async (req, res, next) => {
   try {
@@ -85,6 +88,8 @@ const createRecord = async (req, res, next) => {
 
     console.log(JSON.stringify(body))
 
+    const dataVerification = body?.dataVerification || {};
+
     const data = await PreOperationalService.create({
         plate: body.platesSeleccionado.plate,
         typeVehicle: body.platesSeleccionado.typeVehicle,
@@ -138,6 +143,98 @@ const createRecord = async (req, res, next) => {
         firmaConductor: body?.firmaConductor ? body?.firmaConductor: null,
     })
 
+    //detectar fallas
+    const fallasDetectadas = verificaciones
+      .filter(verificacion => {
+        const respuesta = dataVerification[verificacion.campo];
+
+        if (
+          respuesta === null ||
+          respuesta === undefined ||
+          String(respuesta).trim() === ""
+        ) {
+          return false;
+        }
+
+        return (
+          String(respuesta).trim().toUpperCase() ===
+          verificacion.respuestaFalla
+        );
+      })
+      .map(verificacion => ({
+        description: verificacion.description,
+        respuestaPo: verificacion.respuestaFalla,
+        responsable: verificacion.responsable,
+        estado: "ABIERTO",
+      }));
+
+    // Consultar todas las fallas abiertas de la placa
+    const ordenesAbiertas = await models.OrdenMantenimiento.findAll({
+      where: {
+        plate: body.platesSeleccionado.plate
+      },
+      attributes: ["id", "plate"],
+      include: [
+        {
+          association: "fallas",
+          required: true,
+          where: {
+            estado: "ABIERTO"
+          }
+        }
+      ]
+    });
+
+    //obtener todas las abiertas
+    const fallasAbiertas = ordenesAbiertas.flatMap(
+      orden => orden.fallas
+    );
+
+    // COMPARAR CON LAS NUEVAS FALLAS
+    const fallasPendientesCrear = fallasDetectadas.filter(nuevaFalla => {
+
+      const yaExiste = fallasAbiertas.some(fallaExistente => {
+
+        const mismaDescripcion =
+          String(fallaExistente.description || "").trim().toUpperCase() ===
+          String(nuevaFalla.description || "").trim().toUpperCase();
+
+        return mismaDescripcion;
+      });
+
+      return !yaExiste;
+    });
+
+    //crear orden de mantenimiento
+    let ordenMantenimiento = null;
+
+    if (fallasPendientesCrear.length > 0) {
+
+      const infoOm = {
+        plate: body.platesSeleccionado.plate,
+        typeVehicle: body.platesSeleccionado.typeVehicle,
+        idDriver: body.driverSeleccionado.rowId,
+        nameDriver: body.driverSeleccionado.name,
+        co: body.platesSeleccionado.co,
+        createdAt: new Date(),
+        createdBy: body.createdBy,
+        numeroFallas: fallasPendientesCrear.length
+      }
+
+      ordenMantenimiento = await OmService.create(infoOm);
+
+      for(let falla of fallasPendientesCrear) {
+        await FallasOmService.create({
+          idOm: ordenMantenimiento.id,
+          description: falla.description,
+          respuestaPo: falla.respuestaPo,
+          estado: falla.estado,
+          responsable: falla.responsable,
+          createdAt: new Date(),
+        })
+      }
+    }
+
     res.status(201).json({
       message: 'Created',
       data
@@ -177,6 +274,177 @@ const deleteRecord = async(req,res,next)=>{
     next(error)
   }
 }
+
+const verificaciones = (co) = [
+  {
+    campo: "aceiteMotor",
+    description: "Aceite de Motor",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "liquidoFrenos",
+    description: "Líquido de Frenos",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "estadoLlantas",
+    description: "Estado de Llantas y sus componentes",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "lucesPrincipales",
+    description: "Funcionamiento Luces Principales",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "lucesDireccionales",
+    description: "Funcionamiento Luces Direccionales",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "lucesStop",
+    description: "Funcionamiento Luz Stop o Freno",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "frenosGeneral",
+    description: "Funcionamiento General de Frenos",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "ManiguetaFreno",
+    description: "Manigueta de Freno",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "casco",
+    description: "Casco Certificado",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "chaleco",
+    description: "Chaleco Reflectivo",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "impermeable",
+    description: "Equipo Impermeable",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "guardabarros",
+    description: "Guardabarros",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "sillin",
+    description: "Sillín",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "Reposapies",
+    description: "Reposapiés",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "Espejos",
+    description: "Espejos Laterales",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "Pito",
+    description: "Pito",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "cadena",
+    description: "Cadena",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "pata",
+    description: "Pata de Encendido",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "protectorExhosto",
+    description: "Protector de Exhosto",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "maletin",
+    description: "Maletín o Canasta de Transporte",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "velocimetro",
+    description: "Velocímetro",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "placa",
+    description: "Placa",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "clutch",
+    description: "Clutch o Embrague",
+    responsable: "AGENCIA",
+    respuestaFalla: "MALO"
+  },
+  {
+    campo: "temperaturaThermo",
+    description: "Temperatura del Thermo igual o inferior a -15 grados",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "NO"
+  },
+  {
+    campo: "novedadesMotor",
+    description: "Novedades en el motor",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "SI"
+  },
+  {
+    campo: "novedadesLatoneria",
+    description: "Daños o desgaste en latonería",
+    responsable: "AGENCIA",
+    respuestaFalla: "SI"
+  },
+  {
+    campo: "motorThermo",
+    description: "Sonido mecánico en el motor",
+    responsable: "JUAN PABLO",
+    respuestaFalla: "SI"
+  },
+  {
+    campo: "kitCarretera",
+    description: "Extintor y botiquín al día",
+    responsable: "AGENCIA",
+    respuestaFalla: "NO"
+  }
+];
 
 module.exports = {
   findAllRecords,
